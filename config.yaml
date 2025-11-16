@@ -1,0 +1,41 @@
+# 爬虫配置
+crawler:
+  url: "https://login-platform.uniontech.com/login?access_type=offline&client_id=ffc893255f5fca79913a0703bb2318eaa98c21a0&redirect_uri=https%3A%2F%2Foemadmin-dev.chinauos.com%2Fadmin%2Fv1%2Fcallback&response_type=code&state=1763091430953607546%3A171"
+  captcha_selector: ".code"
+  output_dir: "./data/raw_images"
+  headless: true
+  wait_time: 2  # 秒
+  max_images: 1000
+  delay: 1  # 秒
+  viewport:
+    width: 1280
+    height: 720
+  refresh_function: "document.querySelector('.code').click()"  # 自定义刷新函数，例如: "document.querySelector('#refresh').click()"
+
+# 标注配置
+labeler:
+  input_dir: "./data/raw_images"
+  output_dir: "./data/labeled_images"
+  labels_file: "./data/labels.txt"
+  image_format: "png"
+  char_set: "0123456789"  # 支持的字符集
+
+# 训练配置
+trainer:
+  data_dir: "./data/labeled_images"
+  labels_file: "./data/labels.txt"
+  model_dir: "./models"
+  checkpoint_dir: "./checkpoints"
+  batch_size: 32
+  learning_rate: 0.001
+  num_epochs: 100
+  image_height: 64
+  image_width: 256
+  num_classes: 10  # 字符集大小
+  max_label_length: 4  # 验证码最大长度
+  train_split: 0.8
+  use_pretrained: false
+  pretrained_model: null
+  device: "cpu"  # "cuda" 或 "cpu"
+  char_set: "0123456789"
+
