@@ -1,6 +1,6 @@
 """
-CRNN 模型训练模块
-用于训练或微调验证码识别模型
+CRNN Model Training Module
+For training or fine-tuning captcha recognition models
 """
 
 import os
@@ -18,82 +18,82 @@ import matplotlib.pyplot as plt
 
 
 class CRNN(nn.Module):
-    """CRNN 模型架构"""
+    """CRNN Model Architecture"""
     
     def __init__(self, num_classes, image_height=64, image_width=128):
         """
-        初始化 CRNN 模型
+        Initialize CRNN model
         
         Args:
-            num_classes: 字符类别数（包括空白符）
-            image_height: 图片高度
-            image_width: 图片宽度
+            num_classes: Number of character classes (including blank)
+            image_height: Image height
+            image_width: Image width
         """
         super(CRNN, self).__init__()
         
-        # CNN 特征提取层
+        # CNN feature extraction layers
         self.cnn = nn.Sequential(
-            # 第一层
+            # Layer 1
             nn.Conv2d(1, 64, kernel_size=3, padding=1),
             nn.BatchNorm2d(64),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(2, 2),  # 64x64
             
-            # 第二层
+            # Layer 2
             nn.Conv2d(64, 128, kernel_size=3, padding=1),
             nn.BatchNorm2d(128),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(2, 2),  # 32x32
             
-            # 第三层
+            # Layer 3
             nn.Conv2d(128, 256, kernel_size=3, padding=1),
             nn.BatchNorm2d(256),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(2, 2),  # 16x16
             
-            # 第四层
+            # Layer 4
             nn.Conv2d(256, 256, kernel_size=3, padding=1),
             nn.BatchNorm2d(256),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(2, 2),  # 8x8
             
-            # 第五层
+            # Layer 5
             nn.Conv2d(256, 512, kernel_size=3, padding=1),
             nn.BatchNorm2d(512),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(2, 2),  # 4x4
             
-            # 第六层
+            # Layer 6
             nn.Conv2d(512, 512, kernel_size=3, padding=1),
             nn.BatchNorm2d(512),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(2, 2),  # 2x2
         )
         
-        # RNN 序列建模层
+        # RNN sequence modeling layers
         self.rnn = nn.Sequential(
             nn.LSTM(512, 256, bidirectional=True, batch_first=True),
             nn.LSTM(512, 256, bidirectional=True, batch_first=True),
         )
         
-        # 分类层
+        # Classification layer
         self.fc = nn.Linear(512, num_classes)
         
     def forward(self, x):
-        """前向传播"""
-        # CNN 特征提取
+        """Forward propagation"""
+        # CNN feature extraction
         conv = self.cnn(x)
         batch_size, channels, height, width = conv.size()
         
-        # 重塑为序列格式 (batch, seq_len, features)
+        # Reshape to sequence format (batch, seq_len, features)
         conv = conv.permute(0, 3, 1, 2)  # (batch, width, channels, height)
         conv = conv.contiguous().view(batch_size, width, channels * height)
         
-        # RNN 序列建模
+        # RNN sequence modeling
         rnn_out, _ = self.rnn[0](conv)
         rnn_out, _ = self.rnn[1](rnn_out)
         
-        # 分类
+        # Classification
         output = self.fc(rnn_out)
         output = output.permute(1, 0, 2)  # (seq_len, batch, num_classes) for CTC
         
@@ -101,32 +101,32 @@ class CRNN(nn.Module):
 
 
 class CaptchaDataset(Dataset):
-    """验证码数据集"""
+    """Captcha Dataset"""
     
     def __init__(self, data_dir, labels_file, char_set, transform=None, image_height=64, image_width=128):
         """
-        初始化数据集
+        Initialize dataset
         
         Args:
-            data_dir: 图片目录
-            labels_file: 标签文件路径
-            char_set: 字符集
-            transform: 图像变换
-            image_height: 图片高度
-            image_width: 图片宽度
+            data_dir: Image directory
+            labels_file: Label file path
+            char_set: Character set
+            transform: Image transform
+            image_height: Image height
+            image_width: Image width
         """
         self.data_dir = Path(data_dir)
         self.transform = transform
         self.image_height = image_height
         self.image_width = image_width
         
-        # 创建字符到索引的映射
+        # Create character to index mapping
         self.char_to_idx = {char: idx + 1 for idx, char in enumerate(char_set)}
         self.char_to_idx['<blank>'] = 0
         self.idx_to_char = {idx: char for char, idx in self.char_to_idx.items()}
         self.num_classes = len(self.char_to_idx)
         
-        # 加载标签
+        # Load labels
         self.samples = []
         if Path(labels_file).exists():
             with open(labels_file, 'r', encoding='utf-8') as f:
@@ -138,11 +138,11 @@ class CaptchaDataset(Dataset):
                             filename, label = parts
                             image_path = self.data_dir / filename
                             if image_path.exists():
-                                # 转换为索引序列
+                                # Convert to index sequence
                                 target = [self.char_to_idx.get(c, 0) for c in label]
                                 self.samples.append((image_path, target, label))
         
-        print(f"加载了 {len(self.samples)} 个样本")
+        print(f"Loaded {len(self.samples)} samples")
     
     def __len__(self):
         return len(self.samples)
@@ -150,33 +150,33 @@ class CaptchaDataset(Dataset):
     def __getitem__(self, idx):
         image_path, target, label = self.samples[idx]
         
-        # 加载图片
-        image = Image.open(image_path).convert('L')  # 转为灰度图
+        # Load image
+        image = Image.open(image_path).convert('L')  # Convert to grayscale
         
-        # 调整大小
+        # Resize
         image = image.resize((self.image_width, self.image_height), Image.Resampling.LANCZOS)
         
-        # 应用变换
+        # Apply transform
         if self.transform:
             image = self.transform(image)
         else:
             image = transforms.ToTensor()(image)
         
-        # 转换为张量
+        # Convert to tensor
         target = torch.tensor(target, dtype=torch.long)
         
         return image, target, label
 
 
 class CRNNTrainer:
-    """CRNN 训练器"""
+    """CRNN Trainer"""
     
     def __init__(self, config):
         """
-        初始化训练器
+        Initialize trainer
         
         Args:
-            config: 配置字典
+            config: Configuration dictionary
         """
         self.config = config
         self.data_dir = Path(config['data_dir'])
@@ -194,25 +194,25 @@ class CRNNTrainer:
         self.pretrained_model = config.get('pretrained_model')
         self.device = torch.device(config.get('device', 'cuda' if torch.cuda.is_available() else 'cpu'))
         
-        # 创建目录
+        # Create directories
         self.model_dir.mkdir(parents=True, exist_ok=True)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         
-        # 字符集
+        # Character set
         char_set = config.get('char_set', '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')
         self.char_set = char_set
         
-        # 初始化模型
+        # Initialize model
         self.model = None
         self.criterion = None
         self.optimizer = None
         
-        # 训练历史
+        # Training history
         self.train_losses = []
         self.val_losses = []
     
     def create_model(self, num_classes):
-        """创建模型"""
+        """Create model"""
         model = CRNN(
             num_classes=num_classes,
             image_height=self.image_height,
@@ -220,29 +220,29 @@ class CRNNTrainer:
         )
         
         if self.use_pretrained and self.pretrained_model:
-            print(f"加载预训练模型: {self.pretrained_model}")
+            print(f"Loading pretrained model: {self.pretrained_model}")
             checkpoint = torch.load(self.pretrained_model, map_location=self.device)
             model.load_state_dict(checkpoint['model_state_dict'])
         
         return model.to(self.device)
     
     def collate_fn(self, batch):
-        """自定义批处理函数"""
+        """Custom batch processing function"""
         images = []
         targets = []
         labels = []
         input_lengths = []
         target_lengths = []
         
-        # 计算经过6次MaxPool2d(2,2)后的序列长度
-        # 每次池化宽度减半，6次后为 image_width / 2^6 = image_width / 64
+        # Calculate sequence length after 6 MaxPool2d(2,2) operations
+        # Each pooling halves the width, after 6 times: image_width / 2^6 = image_width / 64
         seq_length = self.image_width // 64
         
         for image, target, label in batch:
             images.append(image)
             targets.extend(target)
             labels.append(label)
-            input_lengths.append(seq_length)  # 经过池化后的序列长度
+            input_lengths.append(seq_length)  # Sequence length after pooling
             target_lengths.append(len(target))
         
         images = torch.stack(images)
@@ -253,17 +253,17 @@ class CRNNTrainer:
         return images, targets, labels, input_lengths, target_lengths
     
     def train(self):
-        """训练模型"""
+        """Train model"""
         print("=" * 60)
-        print("开始训练 CRNN 模型")
+        print("Starting CRNN model training")
         print("=" * 60)
-        print(f"设备: {self.device}")
-        print(f"批次大小: {self.batch_size}")
-        print(f"学习率: {self.learning_rate}")
-        print(f"训练轮数: {self.num_epochs}")
+        print(f"Device: {self.device}")
+        print(f"Batch size: {self.batch_size}")
+        print(f"Learning rate: {self.learning_rate}")
+        print(f"Number of epochs: {self.num_epochs}")
         print("-" * 60)
         
-        # 创建数据集
+        # Create dataset
         transform = transforms.Compose([
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.5], std=[0.5])
@@ -279,23 +279,23 @@ class CRNNTrainer:
         )
         
         if len(full_dataset) == 0:
-            print("❌ 数据集为空，无法训练")
+            print("❌ Dataset is empty, cannot train")
             return
         
-        # 划分训练集和验证集
+        # Split into training and validation sets
         train_size = int(self.train_split * len(full_dataset))
         val_size = len(full_dataset) - train_size
         train_dataset, val_dataset = torch.utils.data.random_split(
             full_dataset, [train_size, val_size]
         )
         
-        print(f"训练集: {train_size} 样本")
-        print(f"验证集: {val_size} 样本")
-        print(f"⚠️  警告: 数据集较小，建议至少1000+样本以获得更好的效果")
+        print(f"Training set: {train_size} samples")
+        print(f"Validation set: {val_size} samples")
+        print(f"⚠️  Warning: Dataset is small, recommend at least 1000+ samples for better results")
         if train_size < 100:
-            print(f"⚠️  当前训练集只有 {train_size} 个样本，模型可能无法充分学习")
+            print(f"⚠️  Current training set has only {train_size} samples, model may not learn sufficiently")
         
-        # 创建数据加载器
+        # Create data loaders
         train_loader = DataLoader(
             train_dataset,
             batch_size=self.batch_size,
@@ -312,20 +312,20 @@ class CRNNTrainer:
             num_workers=2
         )
         
-        # 创建模型
+        # Create model
         num_classes = full_dataset.num_classes
         self.model = self.create_model(num_classes)
         
-        # 损失函数和优化器
+        # Loss function and optimizer
         self.criterion = nn.CTCLoss(blank=0, reduction='mean', zero_infinity=True)
         self.optimizer = optim.Adam(self.model.parameters(), lr=self.learning_rate)
         scheduler = optim.lr_scheduler.StepLR(self.optimizer, step_size=10, gamma=0.5)
         
-        # 训练循环
+        # Training loop
         best_val_loss = float('inf')
         
         for epoch in range(self.num_epochs):
-            # 训练阶段
+            # Training phase
             self.model.train()
             train_loss = 0.0
             
@@ -336,14 +336,14 @@ class CRNNTrainer:
                 input_lengths = input_lengths.to(self.device)
                 target_lengths = target_lengths.to(self.device)
                 
-                # 前向传播
+                # Forward propagation
                 self.optimizer.zero_grad()
                 outputs = self.model(images)
                 
-                # 计算损失
+                # Calculate loss
                 loss = self.criterion(outputs, targets, input_lengths, target_lengths)
                 
-                # 反向传播
+                # Backward propagation
                 loss.backward()
                 self.optimizer.step()
                 
@@ -353,7 +353,7 @@ class CRNNTrainer:
             avg_train_loss = train_loss / len(train_loader)
             self.train_losses.append(avg_train_loss)
             
-            # 验证阶段
+            # Validation phase
             self.model.eval()
             val_loss = 0.0
             val_correct = 0
@@ -372,13 +372,13 @@ class CRNNTrainer:
                     
                     val_loss += loss.item()
                     
-                    # 计算准确率（简单解码）
+                    # Calculate accuracy (simple decoding)
                     batch_size = images.size(0)
                     for i in range(batch_size):
                         output_seq = outputs[:, i, :]  # (seq_len, num_classes)
                         pred_indices = output_seq.argmax(dim=1)
                         
-                        # 简单CTC解码
+                        # Simple CTC decoding
                         decoded = []
                         prev_idx = None
                         for idx in pred_indices:
@@ -387,12 +387,12 @@ class CRNNTrainer:
                                 decoded.append(idx_item)
                             prev_idx = idx_item
                         
-                        # 获取真实标签
+                        # Get true label
                         start_idx = sum(target_lengths[:i])
                         end_idx = start_idx + target_lengths[i]
                         true_label = targets[start_idx:end_idx].cpu().tolist()
                         
-                        # 比较（简单比较，不考虑顺序）
+                        # Compare (simple comparison, order-sensitive)
                         if decoded == true_label:
                             val_correct += 1
                         val_total += 1
@@ -406,10 +406,10 @@ class CRNNTrainer:
             val_accuracy = val_correct / val_total if val_total > 0 else 0.0
             self.val_losses.append(avg_val_loss)
             
-            # 更新学习率
+            # Update learning rate
             scheduler.step()
             
-            # 保存最佳模型
+            # Save best model
             if avg_val_loss < best_val_loss:
                 best_val_loss = avg_val_loss
                 checkpoint = {
@@ -420,9 +420,9 @@ class CRNNTrainer:
                     'config': self.config
                 }
                 torch.save(checkpoint, self.model_dir / 'best_model.pth')
-                print(f"\n✓ 保存最佳模型 (验证损失: {avg_val_loss:.4f})")
+                print(f"\n✓ Saved best model (validation loss: {avg_val_loss:.4f})")
             
-            # 保存检查点
+            # Save checkpoint
             checkpoint = {
                 'epoch': epoch + 1,
                 'model_state_dict': self.model.state_dict(),
@@ -436,16 +436,16 @@ class CRNNTrainer:
             print(f"Epoch {epoch+1}/{self.num_epochs} - "
                   f"Train Loss: {avg_train_loss:.4f}, Val Loss: {avg_val_loss:.4f}, Val Acc: {val_accuracy*100:.2f}%")
         
-        # 绘制训练曲线
+        # Plot training curve
         self.plot_training_curve()
         
         print("\n" + "=" * 60)
-        print("训练完成!")
-        print(f"最佳模型保存在: {self.model_dir / 'best_model.pth'}")
+        print("Training completed!")
+        print(f"Best model saved at: {self.model_dir / 'best_model.pth'}")
         print("=" * 60)
     
     def plot_training_curve(self):
-        """绘制训练曲线"""
+        """Plot training curve"""
         plt.figure(figsize=(10, 6))
         plt.plot(self.train_losses, label='Train Loss')
         plt.plot(self.val_losses, label='Validation Loss')
@@ -455,17 +455,17 @@ class CRNNTrainer:
         plt.legend()
         plt.grid(True)
         plt.savefig(self.model_dir / 'training_curve.png')
-        print(f"训练曲线已保存: {self.model_dir / 'training_curve.png'}")
+        print(f"Training curve saved: {self.model_dir / 'training_curve.png'}")
 
 
 def main():
-    """主函数"""
+    """Main function"""
     import yaml
     
-    # 读取配置
+    # Read configuration
     config_path = Path(__file__).parent / "config.yaml"
     if not config_path.exists():
-        print(f"❌ 配置文件不存在: {config_path}")
+        print(f"❌ Configuration file not found: {config_path}")
         return
     
     with open(config_path, 'r', encoding='utf-8') as f:
@@ -474,15 +474,15 @@ def main():
     trainer_config = config.get('trainer', {})
     
     if not trainer_config.get('data_dir') or not trainer_config.get('labels_file'):
-        print("❌ 配置文件中必须包含 trainer.data_dir 和 trainer.labels_file")
+        print("❌ Configuration file must contain trainer.data_dir and trainer.labels_file")
         return
     
-    # 从 labeler 配置获取字符集
+    # Get character set from labeler configuration
     labeler_config = config.get('labeler', {})
     trainer_config['char_set'] = labeler_config.get('char_set', 
         '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')
     
-    # 创建训练器并训练
+    # Create trainer and train
     trainer = CRNNTrainer(trainer_config)
     trainer.train()
 

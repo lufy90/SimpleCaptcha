@@ -1,6 +1,6 @@
 """
-验证码数据爬取与训练系统
-主入口文件，提供统一的命令行接口
+Captcha Data Crawling and Training System
+Main entry file providing unified command-line interface
 """
 
 import argparse
@@ -10,19 +10,19 @@ import yaml
 
 
 def main():
-    """主函数"""
+    """Main function"""
     parser = argparse.ArgumentParser(
-        description='验证码数据爬取与训练系统',
+        description='Captcha Data Crawling and Training System',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
-示例:
-  # 爬取验证码图片
+Examples:
+  # Crawl captcha images
   python main.py crawl
   
-  # 标注验证码图片
+  # Label captcha images
   python main.py label
   
-  # 训练 CRNN 模型
+  # Train CRNN model
   python main.py train
         """
     )
@@ -30,64 +30,64 @@ def main():
     parser.add_argument(
         'command',
         choices=['crawl', 'label', 'train'],
-        help='要执行的命令: crawl (爬取), label (标注), train (训练)'
+        help='Command to execute: crawl (crawl), label (label), train (train)'
     )
     
     parser.add_argument(
         '--config',
         type=str,
         default='config.yaml',
-        help='配置文件路径 (默认: config.yaml)'
+        help='Configuration file path (default: config.yaml)'
     )
     
     args = parser.parse_args()
     
-    # 检查配置文件
+    # Check configuration file
     config_path = Path(args.config)
     if not config_path.exists():
-        print(f"❌ 配置文件不存在: {config_path}")
+        print(f"❌ Configuration file not found: {config_path}")
         sys.exit(1)
     
-    # 读取配置
+    # Read configuration
     with open(config_path, 'r', encoding='utf-8') as f:
         config = yaml.safe_load(f)
     
-    # 根据命令执行相应功能
+    # Execute corresponding function based on command
     if args.command == 'crawl':
-        print("启动爬虫模块...")
+        print("Starting crawler module...")
         from crawler import CaptchaCrawler
         import asyncio
         
         crawler_config = config.get('crawler', {})
         if not crawler_config.get('url') or not crawler_config.get('captcha_selector'):
-            print("❌ 配置文件中必须包含 crawler.url 和 crawler.captcha_selector")
+            print("❌ Configuration file must contain crawler.url and crawler.captcha_selector")
             sys.exit(1)
         
         crawler = CaptchaCrawler(crawler_config)
         asyncio.run(crawler.crawl())
     
     elif args.command == 'label':
-        print("启动标注工具...")
+        print("Starting labeling tool...")
         from labeler import CaptchaLabeler
         
         labeler_config = config.get('labeler', {})
         if not labeler_config.get('input_dir'):
-            print("❌ 配置文件中必须包含 labeler.input_dir")
+            print("❌ Configuration file must contain labeler.input_dir")
             sys.exit(1)
         
         labeler = CaptchaLabeler(labeler_config)
         labeler.run()
     
     elif args.command == 'train':
-        print("启动训练模块...")
+        print("Starting training module...")
         from trainer import CRNNTrainer
         
         trainer_config = config.get('trainer', {})
         if not trainer_config.get('data_dir') or not trainer_config.get('labels_file'):
-            print("❌ 配置文件中必须包含 trainer.data_dir 和 trainer.labels_file")
+            print("❌ Configuration file must contain trainer.data_dir and trainer.labels_file")
             sys.exit(1)
         
-        # 从 labeler 配置获取字符集
+        # Get character set from labeler configuration
         labeler_config = config.get('labeler', {})
         trainer_config['char_set'] = labeler_config.get('char_set', 
             '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')
