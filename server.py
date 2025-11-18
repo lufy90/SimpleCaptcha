@@ -462,4 +462,7 @@ def main():
 
 if __name__ == "__main__":
     main()
-
+else:
+    # for running with gunicorn
+    # gunicorn -w 4 -b 0.0.0.0:5000 server:app --access-logfile gunicorn.log --error-logfile gunicorn.log -D
+    init_predictor("./models/best_model.pth", device="cpu")
